@@ -123,7 +123,10 @@ class OpenAICompatibleTests(unittest.TestCase):
         ask.assert_called_once_with("Hello", "online")
 
     def test_online_failure_falls_back_to_offline(self):
+        calls = []
+
         def ask(prompt, backend):
+            calls.append((prompt, backend))
             if backend == "online":
                 raise RuntimeError("online unavailable")
             return "Offline answer"
@@ -139,6 +142,7 @@ class OpenAICompatibleTests(unittest.TestCase):
         self.assertEqual(result["backend"], "offline")
         self.assertEqual(result["response"], "Offline answer")
         self.assertIn("falling back to offline", result["note"])
+        self.assertEqual(calls, [("Hello", "online"), ("Hello", "offline")])
 
     def test_force_offline_skips_online_backend(self):
         with (
