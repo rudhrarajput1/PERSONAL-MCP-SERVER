@@ -47,10 +47,9 @@ Personal MCP Server (Python)
   dependency for what is currently a single-user, low-volume list.
   Would move to SQLite if this needed concurrent access or querying
   at scale.
-- **Ollama model**: default is `llama3`, chosen for a reasonable
-  speed/quality tradeoff on consumer hardware. Swappable via the
-  `OLLAMA_MODEL` environment variable — tested working with Qwen2.5
-  and Kimi K2 as drop-in alternatives.
+- **Offline model**: the default is `llama3:8b`, chosen for a reasonable
+  speed/quality tradeoff on consumer hardware. Set `OFFLINE_MODEL` to
+  select another model; Qwen2.5 and Kimi K2 have also been tested.
 - **stdio transport**: matches how Claude Desktop launches local MCP
   servers as a subprocess — no network port needed for local use.
 
@@ -74,7 +73,7 @@ pip install -r requirements.txt
 **Offline AI fallback:**
 - Default OpenAI-compatible backend: install [Ollama](https://ollama.com), pull a model, and set
   `OFFLINE_BACKEND_TYPE=openai` (this is the default).
-- Optional variables: `OFFLINE_BASE_URL`, `OFFLINE_MODEL`, or legacy `OLLAMA_MODEL`.
+- Optional variables: `OFFLINE_BASE_URL` and `OFFLINE_MODEL`.
 - Set `ONLINE_API_KEY` as an environment variable for the online path (optional).
 - Custom backend: set `OFFLINE_BACKEND_TYPE=custom` and
   `OFFLINE_CUSTOM_CMD` to a command that reads the prompt from stdin and prints the answer to stdout.
@@ -96,7 +95,7 @@ on its own is expected.
   "mcpServers": {
     "personal-mcp-server": {
       "command": "/full/path/to/venv/Scripts/python.exe",
-      "args": ["/full/path/to/personal_mcp_server.py"]
+      "args": ["/full/path/to/personal_MCP_server.py"]
     }
   }
 }
@@ -109,4 +108,8 @@ MIT — see [LICENSE](LICENSE).
 ## Status
 
 Actively developed — tools are being added as new personal projects
-come online. Tests are planned (`pytest`) but not yet written.
+come online. Run the automated tests with:
+
+```bash
+python -m unittest discover -s tests -v
+```
