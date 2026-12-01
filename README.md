@@ -8,6 +8,15 @@ online API and fall back to Ollama or another configured backend.
 > **Why:** I wanted AI tools that work in a flight-mode / dead-Wi-Fi
 > situation without reconfiguring anything.
 
+# Personal-use and AI notice
+
+This project is intended for individual use on your own device. It does not scan your personal files. Bookmarks are saved in `bookmarks.json` alongside the server, and tool activity is logged in `mcp_activity.log`; the tracker does not intentionally log prompts, but it does record tool names, durations, outcomes, and error messages. Check logs for sensitive details before sharing them. The server does not send these files to the project author, but if the project folder is in a cloud-synced or shared location, that service may sync or share them according to its settings.
+
+When online AI is used, your prompt is sent to the configured AI provider. If the online request fails, the same prompt may be sent to your configured offline backend, which could be a local service or a custom command. Avoid entering passwords, payment details, private messages, confidential documents, or other sensitive information. Review the provider's privacy, data-retention, and acceptable-use policies before using it.
+
+Keep `ONLINE_API_KEY` or `GEMINI_API_KEY` in environment variables; never put API keys in source files or Git commits. Use news headlines and links in accordance with the RSS source's terms, and follow applicable laws and service policies where you use the project.
+
+
 ## Architecture
 
 ```
@@ -66,17 +75,29 @@ Personal MCP Server (Python)
 
 ## Setup
 
-```bash
-pip install -r requirements.txt
+For the default offline backend, install [Ollama](https://ollama.com) before setup; setup pulls
+the configured model. If Ollama is unavailable, provide an online API key or configure a custom
+backend before setup. For example, in PowerShell:
+
+```powershell
+$env:OFFLINE_BACKEND_TYPE = "custom"
+$env:OFFLINE_CUSTOM_CMD = "python C:\path\to\custom_backend.py"
 ```
 
+```bash
+python setup.py
+```
+
+This installs the Python dependencies and prepares the configured offline backend. Alternatively,
+set `ONLINE_API_KEY` (or `GEMINI_API_KEY`) to allow setup without Ollama.
+
 **Offline AI fallback:**
-- Default OpenAI-compatible backend: install [Ollama](https://ollama.com), pull a model, and set
-  `OFFLINE_BACKEND_TYPE=openai` (this is the default).
+- Default OpenAI-compatible backend: `OFFLINE_BACKEND_TYPE=openai` (the default).
 - Optional variables: `OFFLINE_BASE_URL` and `OFFLINE_MODEL`.
 - Set `ONLINE_API_KEY` as an environment variable for the online path (optional).
-- Custom backend: set `OFFLINE_BACKEND_TYPE=custom` and
-  `OFFLINE_CUSTOM_CMD` to a command that reads the prompt from stdin and prints the answer to stdout.
+- `GEMINI_API_KEY` is also supported as an alternative environment variable for the online path.
+- Custom backend: set `OFFLINE_BACKEND_TYPE=custom` and `OFFLINE_CUSTOM_CMD` to a command that
+  reads the prompt from stdin and prints the answer to stdout.
   Arguments and executable paths containing spaces should be quoted.
 
 ## Run it
