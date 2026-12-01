@@ -313,7 +313,12 @@ def check_connectivity() -> dict:
 @mcp.tool()
 @track
 def ai_chat(prompt: str, force_offline: bool = False) -> dict:
-    """Chat via the online backend if available, else fall back to the local offline backend."""
+    """Chat via the online backend if available, else fall back to the configured offline backend.
+
+    Online prompts are sent to the configured AI provider. If that request fails,
+    the prompt may also be sent to the configured offline backend. Avoid sending
+    sensitive or confidential information.
+    """
     note = None
     if OFFLINE_BACKEND_TYPE not in {"openai", "custom"}:
         return {
