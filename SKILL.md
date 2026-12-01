@@ -76,6 +76,10 @@ $env:OFFLINE_CUSTOM_CMD = "python C:\path\to\custom_backend.py"
 
 - Do not assume an online API key or offline backend is configured — use
   `check_connectivity()` to determine the backend that would be used.
+- Before using `ai_chat`, make clear that online prompts are sent to the configured AI provider
+  and may be sent to the configured offline backend if the online request fails. Do not solicit
+  sensitive information for prompts; direct users to the provider's privacy and data-retention
+  policies.
 - A dead/unreachable RSS feed returns `{"error": ...}` instead of an empty list; surface that
   message to the user rather than reporting "no news today."
 - Never ask the user to share an API key or hardcode it anywhere.
