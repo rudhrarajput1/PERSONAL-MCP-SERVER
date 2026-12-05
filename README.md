@@ -75,9 +75,10 @@ Personal MCP Server (Python)
 
 ## Setup
 
-For the default offline backend, install [Ollama](https://ollama.com) before setup; setup pulls
-the configured model. If Ollama is unavailable, provide an online API key or configure a custom
-backend before setup. For example, in PowerShell:
+Ollama is optional. The default offline option uses an OpenAI-compatible local server, while setup
+works without Ollama if you use the online API or a custom backend. Setup asks before downloading
+a model and defaults to no. Set `OLLAMA_PULL_MODEL=yes` only when you explicitly approve unattended
+model installation.
 
 ```powershell
 $env:OFFLINE_BACKEND_TYPE = "custom"
@@ -88,8 +89,9 @@ $env:OFFLINE_CUSTOM_CMD = "python C:\path\to\custom_backend.py"
 python setup.py
 ```
 
-This installs the Python dependencies and prepares the configured offline backend. Alternatively,
-set `ONLINE_API_KEY` (or `GEMINI_API_KEY`) to allow setup without Ollama.
+This installs the Python dependencies and reports whether the configured online and offline backends
+are ready. It downloads an Ollama model only after explicit approval. Set `ONLINE_API_KEY`
+(or `GEMINI_API_KEY`) for the online path.
 
 **Offline AI fallback:**
 - Default OpenAI-compatible backend: `OFFLINE_BACKEND_TYPE=openai` (the default).
@@ -99,6 +101,7 @@ set `ONLINE_API_KEY` (or `GEMINI_API_KEY`) to allow setup without Ollama.
 - Custom backend: set `OFFLINE_BACKEND_TYPE=custom` and `OFFLINE_CUSTOM_CMD` to a command that
   reads the prompt from stdin and prints the answer to stdout.
   Arguments and executable paths containing spaces should be quoted.
+- No fallback: set `OFFLINE_BACKEND_TYPE=none` explicitly.
 
 ## Run it
 
