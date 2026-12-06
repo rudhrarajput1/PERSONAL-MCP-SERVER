@@ -267,6 +267,8 @@ def _call_custom(command: Optional[str], prompt: str) -> str:
 
 
 def _offline_available() -> bool:
+    if OFFLINE_BACKEND_TYPE == "none":
+        return False
     if OFFLINE_BACKEND_TYPE == "custom":
         if not OFFLINE_CUSTOM_CMD:
             return False
@@ -290,23 +292,60 @@ def _offline_available() -> bool:
         return False
 
 
+def _online_available() -> tuple[bool, str]:
+    if not ONLINE_API_KEY:
+        return False, "No online API key configured"
+
+    url = ONLINE_BASE_URL.rstrip("/") + "/models"
+    req = urllib.request.Request(
+        url,
+        headers={
+            "Authorization": f"Bearer {ONLINE_API_KEY}",
+            "Accept": "application/json",
+        },
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=5) as response:
+            response.read()
+        return True, ""
+    except urllib.error.HTTPError as exc:
+        if exc.code in (401, 403):
+            return False, f"Online API authentication failed (HTTP {exc.code})"
+        return False, f"Online API models endpoint failed (HTTP {exc.code})"
+    except (OSError, urllib.error.URLError, TimeoutError) as exc:
+        return False, f"Online API unavailable: {exc}"
+
+
 @mcp.tool()
 @track
 def check_connectivity() -> dict:
     """Report online status and which backend ai_chat() would use."""
     online = _is_online()
-    if online and ONLINE_API_KEY:
+    online_available, online_error = _online_available()
+    offline_available = (
+        _offline_available()
+        if OFFLINE_BACKEND_TYPE in {"openai", "custom"}
+        else False
+    )
+    if online_available:
         would_use = "online"
-    elif OFFLINE_BACKEND_TYPE == "custom":
-        would_use = "custom" if _offline_available() else "none"
-    elif OFFLINE_BACKEND_TYPE == "openai" and _offline_available():
+    elif OFFLINE_BACKEND_TYPE == "custom" and offline_available:
+        would_use = "custom"
+    elif OFFLINE_BACKEND_TYPE == "openai" and offline_available:
         would_use = "offline"
+    elif OFFLINE_BACKEND_TYPE == "none":
+        would_use = "none"
     else:
         would_use = "none"
     return {
         "online": online,
         "would_use": would_use,
         "offline_backend_type": OFFLINE_BACKEND_TYPE,
+        "online_api_configured": bool(ONLINE_API_KEY),
+        "online_api_available": online_available,
+        "offline_available": offline_available,
+        "online_error": online_error,
     }
 
 
@@ -320,17 +359,26 @@ def ai_chat(prompt: str, force_offline: bool = False) -> dict:
     sensitive or confidential information.
     """
     note = None
-    if OFFLINE_BACKEND_TYPE not in {"openai", "custom"}:
+    if OFFLINE_BACKEND_TYPE not in {"openai", "custom", "none"}:
         return {
             "backend": "none",
-            "error": "OFFLINE_BACKEND_TYPE must be 'openai' or 'custom'",
+            "error": "OFFLINE_BACKEND_TYPE must be 'openai', 'custom', or 'none'",
         }
 
-    if not force_offline and ONLINE_API_KEY and _is_online():
+    if force_offline and OFFLINE_BACKEND_TYPE == "none":
+        return {"backend": "none", "error": "No offline backend is configured"}
+
+    if not force_offline and ONLINE_API_KEY:
         try:
             return {"backend": "online", "response": _ask(prompt, "online")}
         except Exception as e:
             note = f"Online backend failed, falling back to offline: {e}"
+
+    if OFFLINE_BACKEND_TYPE == "none":
+        return {
+            "backend": "none",
+            "error": note or "No offline backend is configured",
+        }
 
     try:
         backend_name = "custom" if OFFLINE_BACKEND_TYPE == "custom" else "offline"
