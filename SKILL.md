@@ -31,9 +31,9 @@ OpenAI-compatible API, but `ONLINE_BASE_URL` can point to another compatible pro
 python setup.py
 ```
 
-This installs dependencies and, with the default `openai` offline backend, checks for Ollama and
-pulls the configured model. An offline backend is not guaranteed by setup: availability depends
-on the configured local server or custom command.
+This installs dependencies and checks the configured backend choices. Ollama is optional. Setup
+asks before downloading an Ollama model and defaults to no. Set `OLLAMA_PULL_MODEL=yes` for
+unattended approval, or configure `custom`/`none` instead.
 
 To enable the online path:
 
