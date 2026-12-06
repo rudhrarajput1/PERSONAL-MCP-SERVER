@@ -161,7 +161,27 @@ class OpenAICompatibleTests(unittest.TestCase):
             result = server.ai_chat("Hello")
 
         self.assertEqual(result["backend"], "none")
-        self.assertIn("must be 'openai' or 'custom'", result["error"])
+        self.assertIn("must be 'openai', 'custom', or 'none'", result["error"])
+
+    def test_none_offline_backend_returns_error_when_forced_offline(self):
+        with patch.object(server, "OFFLINE_BACKEND_TYPE", "none"):
+            result = server.ai_chat("Hello", force_offline=True)
+
+        self.assertEqual(result["backend"], "none")
+        self.assertIn("No offline backend", result["error"])
+
+    def test_none_offline_backend_does_not_try_local_fallback(self):
+        with (
+            patch.object(server, "OFFLINE_BACKEND_TYPE", "none"),
+            patch.object(server, "ONLINE_API_KEY", "secret"),
+            patch.object(server, "_is_online", return_value=True),
+            patch.object(server, "_ask", side_effect=RuntimeError("online unavailable")) as ask,
+        ):
+            result = server.ai_chat("Hello")
+
+        self.assertEqual(result["backend"], "none")
+        self.assertIn("Online backend failed", result["error"])
+        ask.assert_called_once_with("Hello", "online")
 
 
 class CustomBackendTests(unittest.TestCase):
@@ -207,17 +227,21 @@ class ConnectivityTests(unittest.TestCase):
         with (
             patch.object(server, "_is_online", return_value=True),
             patch.object(server, "ONLINE_API_KEY", "secret"),
+            patch.object(server, "_online_available", return_value=(True, "")),
+            patch.object(server, "_offline_available", return_value=True),
             patch.object(server, "OFFLINE_BACKEND_TYPE", "openai"),
         ):
             result = server.check_connectivity()
 
         self.assertEqual(result["would_use"], "online")
+        self.assertTrue(result["online_api_available"])
 
     def test_connectivity_reports_custom_backend(self):
         with (
             patch.object(server, "_is_online", return_value=False),
             patch.object(server, "OFFLINE_BACKEND_TYPE", "custom"),
             patch.object(server, "OFFLINE_CUSTOM_CMD", "python backend.py"),
+            patch.object(server, "_online_available", return_value=(False, "No online API key configured")),
             patch.object(server.shutil, "which", return_value="/bin/python"),
         ):
             result = server.check_connectivity()
@@ -230,6 +254,7 @@ class ConnectivityTests(unittest.TestCase):
             patch.object(server, "_is_online", return_value=False),
             patch.object(server, "OFFLINE_BACKEND_TYPE", "openai"),
             patch.object(server, "_offline_available", return_value=True),
+            patch.object(server, "_online_available", return_value=(False, "No online API key configured")),
         ):
             result = server.check_connectivity()
 
@@ -253,31 +278,47 @@ class SetupTests(unittest.TestCase):
         run.assert_called_once_with(
             [setup.sys.executable, "-m", "pip", "install", "-r", "requirements.txt"]
         )
-        which.assert_not_called()
+        which.assert_called_once_with("python")
 
-    def test_custom_backend_missing_command_exits_without_online_key(self):
+    def test_custom_backend_missing_command_warns_without_online_key(self):
         env = {"OFFLINE_BACKEND_TYPE": "custom"}
         with (
             patch.dict(os.environ, env, clear=True),
             patch.object(setup, "run"),
-            self.assertRaises(SystemExit),
         ):
             setup.main()
 
-    def test_invalid_offline_backend_exits_without_online_key(self):
+    def test_invalid_offline_backend_warns_without_online_key(self):
         env = {"OFFLINE_BACKEND_TYPE": "invalid"}
         with (
             patch.dict(os.environ, env, clear=True),
             patch.object(setup, "run"),
-            self.assertRaises(SystemExit),
         ):
             setup.main()
 
-    def test_openai_backend_pulls_configured_model(self):
+    def test_openai_backend_does_not_download_model(self):
         env = {
             "OFFLINE_BACKEND_TYPE": "openai",
             "OFFLINE_MODEL": "test-model",
             "ONLINE_API_KEY": "secret",
+        }
+        with (
+            patch.dict(os.environ, env, clear=True),
+            patch.object(setup, "run") as run,
+            patch.object(setup.shutil, "which", return_value="/bin/ollama"),
+            patch("builtins.input", return_value="n"),
+        ):
+            setup.main()
+
+        run.assert_called_once_with(
+            [setup.sys.executable, "-m", "pip", "install", "-r", "requirements.txt"]
+        )
+
+    def test_openai_backend_download_requires_explicit_yes(self):
+        env = {
+            "OFFLINE_BACKEND_TYPE": "openai",
+            "OFFLINE_MODEL": "test-model",
+            "OLLAMA_PULL_MODEL": "yes",
         }
         with (
             patch.dict(os.environ, env, clear=True),
