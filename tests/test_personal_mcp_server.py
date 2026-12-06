@@ -87,6 +87,13 @@ class NewsTests(unittest.TestCase):
         self.assertEqual(len(result), 1)
         self.assertIn("Could not fetch ML feed", result[0]["error"])
 
+    def test_feed_parse_exception_returns_error_object(self):
+        with patch.object(server.feedparser, "parse", side_effect=RuntimeError("network unavailable")):
+            result = server.get_latest_news("Tech", 10)
+
+        self.assertEqual(len(result), 1)
+        self.assertIn("network unavailable", result[0]["error"])
+
 
 class OpenAICompatibleTests(unittest.TestCase):
     def test_openai_request_includes_model_prompt_and_auth(self):

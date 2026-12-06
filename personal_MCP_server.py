@@ -77,25 +77,33 @@ def _save_bookmarks(bookmarks: list[dict]) -> None:
 @mcp.tool()
 @track
 def get_latest_news(category: str = "AI", limit: int = 10) -> list[dict]:
-    """
-    Fetch the latest headlines for a category.
-    
+    """Fetch the latest headlines for a category.
+
     Args:
         category: One of "AI", "ML", "Tech" (matches the widget's category slider).
         limit: Max number of headlines to return (default 10).
     """
     category = category if category in FEEDS else "AI"
-    feed = feedparser.parse(
-        FEEDS[category],
-        request_headers=FEED_REQUEST_HEADERS,
-    )
-    
-    if feed.bozo and not feed.entries:
-     reason = getattr(feed, "bozo_exception", "unknown error")
-     return [{
-        "error": f"Could not fetch {category} feed: {reason}",
-        "category": category,
-    }]
+    if limit < 1:
+        return []
+
+    try:
+        feed = feedparser.parse(
+            FEEDS[category],
+            request_headers=FEED_REQUEST_HEADERS,
+        )
+    except Exception as exc:
+        return [{
+            "error": f"Could not fetch {category} feed: {exc}",
+            "category": category,
+        }]
+
+    if getattr(feed, "bozo", False) and not getattr(feed, "entries", []):
+        reason = getattr(feed, "bozo_exception", "unknown error")
+        return [{
+            "error": f"Could not fetch {category} feed: {reason}",
+            "category": category,
+        }]
 
     results = []
     for entry in feed.entries[:limit]:
@@ -112,16 +120,14 @@ def get_latest_news(category: str = "AI", limit: int = 10) -> list[dict]:
 @mcp.tool()
 @track
 def save_news(title: str, link: str, source: str = "", category: str = "AI") -> str:
-    
-    """
-    Save a news item to bookmarks.json in this script's directory.
+    """Save a news item to bookmarks.json in this script's directory.
 
     Args:
         title: Headline text.
         link: Article URL — used as the unique key to detect duplicates.
         source: Feed/publication name (e.g. "TechCrunch").
         category: One of "AI", "ML", "Tech".
-    """ 
+    """
 
     bookmarks = _load_bookmarks()
 
@@ -142,20 +148,18 @@ def save_news(title: str, link: str, source: str = "", category: str = "AI") -> 
 @mcp.tool()
 @track
 def list_saved_news(query: Optional[str] = None) -> list[dict]:
-   """
-    List saved news items, optionally filtering by a search query.
+    """List saved news items, optionally filtering by a search query.
 
     Args:
         query: Case-insensitive substring matched against title or source.
                Omit to return every saved item.
     """
-    
-   bookmarks = _load_bookmarks()
-   if not query:
+    bookmarks = _load_bookmarks()
+    if not query:
         return bookmarks
 
-   q = query.lower()
-   return [
+    q = query.lower()
+    return [
         b for b in bookmarks
         if q in b["title"].lower() or q in b.get("source", "").lower()
     ]
@@ -164,23 +168,19 @@ def list_saved_news(query: Optional[str] = None) -> list[dict]:
 @mcp.tool()
 @track
 def remove_saved_news(link: str) -> str:
-    
-   """
-    Un-star a previously saved news item.
+    """Remove a previously saved news item.
 
     Args:
         link: The exact URL of the saved item to remove.
     """
+    bookmarks = _load_bookmarks()
+    filtered = [b for b in bookmarks if b["link"] != link]
 
-    
-   bookmarks = _load_bookmarks()
-   filtered = [b for b in bookmarks if b["link"] != link]
-
-   if len(filtered) == len(bookmarks):
+    if len(filtered) == len(bookmarks):
         return "No matching saved item found."
 
-   _save_bookmarks(filtered)
-   return "Removed from saved news."
+    _save_bookmarks(filtered)
+    return "Removed from saved news."
 
 
 @mcp.tool()
@@ -197,9 +197,8 @@ def list_categories() -> list[str]:
 
 def _is_online(host="8.8.8.8", port=53, timeout=2.0) -> bool:
     try:
-        socket.setdefaulttimeout(timeout)
-        socket.socket(socket.AF_INET, socket.SOCK_STREAM).connect((host, port))
-        return True
+        with socket.create_connection((host, port), timeout=timeout):
+            return True
     except OSError:
         return False
 
@@ -286,8 +285,9 @@ def _offline_available() -> bool:
 
     try:
         req = urllib.request.Request(OFFLINE_BASE_URL.rstrip("/") + "/models", method="GET")
-        urllib.request.urlopen(req, timeout=2)
-        return True
+        with urllib.request.urlopen(req, timeout=2) as response:
+            response.read()
+            return True
     except (OSError, urllib.error.URLError, TimeoutError):
         return False
 
